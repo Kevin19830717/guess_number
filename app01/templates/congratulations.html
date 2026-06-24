@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+</head>
+<body>
+<p>恭喜你猜对了数字呀！</p>
+    <a href="{% url 'guess' %}">点击这里再玩一次</a>
+</body>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Guess Game</title>
+</head>
+
+<body>
+    <input type="text" id="number-input" placeholder="请输入四位数字" />
+    <button id="guess-button">猜一猜</button>
+    <div id="result"></div>
+    <script>
+        const guessButton = document.getElementById('guess-button');
+        const numberInput = document.getElementById('number-input');
+        const resultDiv = document.getElementById('result');
+
+        guessButton.addEventListener('click', async () => {
+            const userNumber = numberInput.value;
+            try {
+                const response = await fetch('/guess/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ number: userNumber }),
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    // 根据后端返回的数据来更新页面显示，例如展示提示信息、结果列表等，这里简单示例
+                    resultDiv.innerHTML = `您的猜测结果：${data.num}，相关数据列表：${JSON.stringify(data.d_list)}`;
+                } else {
+                    const errorData = await response.json();
+                    resultDiv.innerHTML = `出错了：${errorData.error}`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `网络错误：${error}`;
+            }
+        });
+    </script>
+</body>
+
+</html>

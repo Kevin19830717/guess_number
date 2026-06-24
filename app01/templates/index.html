@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能空调控制系统</title>
+    <!-- 引入Element UI样式 -->
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <style>
+        .dashboard {
+            padding: 20px;
+        }
+        .control-panel, .status-panel, .history-panel {
+            margin-bottom: 20px;
+        }
+        .warning {
+            color: #E6A23C;
+            margin-top: 10px;
+        }
+        .error {
+            color: #F56C6C;
+        }
+        .temperature-chart {
+            height: 300px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <el-container>
+            <el-header>
+                <h2>智能空调控制系统</h2>
+            </el-header>
+            
+            <el-main class="dashboard">
+                <el-row :gutter="20">
+                    <!-- 控制面板 -->
+                    <el-col :span="8">
+                        <el-card class="control-panel">
+                            <div slot="header">
+                                <span>控制面板</span>
+                            </div>
+                            <el-form label-position="left" label-width="100px">
+                                <el-form-item label="电源">
+                                    <el-switch
+                                        v-model="acStatus.is_on"
+                                        @change="handlePowerChange"
+                                        active-text="开"
+                                        inactive-text="关">
+                                    </el-switch>
+                                </el-form-item>
+                                
+                                <el-form-item label="运行模式">
+                                    <el-select 
+                                        v-model="acStatus.mode" 
+                                        @change="handleModeChange"
+                                        :disabled="!acStatus.is_on">
+                                        <el-option label="制冷" value="制冷"></el-option>
+                                        <el-option label="制热" value="制热"></el-option>
+                                    </el-select>
+                                </el-form-item>
+                                
+                                <el-form-item label="目标温度">
+                                    <el-slider
+                                        v-model="acStatus.target_temperature"
+                                        :min="16"
+                                        :max="30"
+                                        :disabled="!acStatus.is_on"
+                                        @change="handleTempChange">
+                                    </el-slider>
+                                    <span>{{ acStatus.target_temperature }}°C</span>
+                                </el-form-item>
+                                
+                                <el-form-item label="除湿功能">
+                                    <el-switch
+                                        v-model="acStatus.dehumidify"
+                                        @change="handleDehumidifyChange"
+                                        :disabled="!acStatus.is_on"
+                                        active-text="开启"
+                                        inactive-text="关闭">
+                                    </el-switch>
+                                </el-form-item>
+                            </el-form>
+                        </el-card>
+                    </el-col>
+                    
+                    <!-- 状态面板 -->
+                    <el-col :span="8">
+                        <el-card class="status-panel">
+                            <div slot="header">
+                                <span>运行状态</span>
+                            </div>
+                            <div>
+                                <p>当前温度：{{ acStatus.current_temperature }}°C</p>
+                                <p>当前湿度：{{ acStatus.current_humidity }}%</p>
+                                <div v-if="!acStatus.is_temp_normal || !acStatus.is_humidity_normal" 
+                                     class="warning">
+                                    <el-alert
+                                        :title="acStatus.adjustment_status"
+                                        type="warning"
+                                        :closable="false">
+                                    </el-alert>
+                                </div>
+                            </div>
+                            <div class="temperature-chart">
+                                <div ref="tempChart" style="height: 100%"></div>
+                            </div>
+                        </el-card>
+                    </el-col>
+                    
+                    <!-- 历史记录 -->
+                    <el-col :span="8">
+                        <el-card class="history-panel">
+                            <div slot="header">
+                                <span>操作历史</span>
+                            </div>
+                            <el-table
+                                :data="operationHistory"
+                                style="width: 100%"
+                                :max-height="400">
+                                <el-table-column
+                                    prop="timestamp"
+                                    label="时间"
+                                    width="180">
+                                    <template slot-scope="scope">
+                                        {{ formatTime(scope.row.timestamp) }}
+                                    </template>
+                                </el-table-column>
+                                <el-table-column
+                                    prop="operation"
+                                    label="操作">
+                                </el-table-column>
+                                <el-table-column
+                                    prop="status"
+                                    label="状态"
+                                    width="100">
+                                </el-table-column>
+                            </el-table>
+                        </el-card>
+                    </el-col>
+                </el-row>
+            </el-main>
+        </el-container>
+    </div>
+
+    <!-- 引入必要的JS -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.2.2/dist/echarts.min.js"></script>
+    
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                acStatus: {
+                    is_on: false,
+                    mode: '制冷',
+                    target_temperature: 20,
+                    dehumidify: false,
+                    current_temperature: 0,
+                    current_humidity: 0,
+                    is_temp_normal: true,
+                    is_humidity_normal: true,
+                    adjustment_status: ''
+                },
+                operationHistory: [],
+                tempChart: null,
+                temperatureData: []
+            },
+            methods: {
+                // 获取当前状态
+                async fetchStatus() {
+                    try {
+                        const response = await axios.get('http://192.168.243.250:8000/api/ac/current_status/');
+                        this.acStatus = response.data;
+                        this.updateChart();
+                    } catch (error) {
+                        this.$message.error('获取状态失败');
+                    }
+                },
+                
+                // 发送控制命令
+                async sendControl() {
+                    try {
+                        await axios.post('http://192.168.243.250:8000/api/ac/power_control/', this.acStatus);
+                        this.$message.success('操作成功');
+                    } catch (error) {
+                        this.$message.error('操作失败');
+                    }
+                },
+                
+                // 获取操作历史
+                async fetchHistory() {
+                    try {
+                        const response = await axios.get('http://192.168.243.250:8000/api/ac/operation_history/');
+                        this.operationHistory = response.data;
+                    } catch (error) {
+                        this.$message.error('获取历史记录失败');
+                    }
+                },
+                
+                // 事件处理器
+                handlePowerChange() {
+                    this.sendControl();
+                },
+                handleModeChange() {
+                    this.sendControl();
+                },
+                handleTempChange() {
+                    this.sendControl();
+                },
+                handleDehumidifyChange() {
+                    this.sendControl();
+                },
+                
+                // 格式化时间
+                formatTime(timestamp) {
+                    return new Date(timestamp).toLocaleString();
+                },
+                
+                // 初始化图表
+                initChart() {
+                    this.tempChart = echarts.init(this.$refs.tempChart);
+                    this.updateChart();
+                },
+                
+                // 更新图表数据
+                updateChart() {
+                    if (!this.tempChart) return;
+                    
+                    this.temperatureData.push({
+                        time: new Date(),
+                        temp: this.acStatus.current_temperature
+                    });
+                    
+                    // 保持最近30个数据点
+                    if (this.temperatureData.length > 30) {
+                        this.temperatureData.shift();
+                    }
+                    
+                    const option = {
+                        title: {
+                            text: '温度变化趋势'
+                        },
+                        tooltip: {
+                            trigger: 'axis'
+                        },
+                        xAxis: {
+                            type: 'time',
+                            axisLabel: {
+                                formatter: (value) => {
+                                    return new Date(value).toLocaleTimeString();
+                                }
+                            }
+                        },
+                        yAxis: {
+                            type: 'value',
+                            name: '温度(°C)'
+                        },
+                        series: [{
+                            name: '实时温度',
+                            type: 'line',
+                            data: this.temperatureData.map(item => [item.time, item.temp])
+                        }]
+                    };
+                    
+                    this.tempChart.setOption(option);
+                }
+            },
+            mounted() {
+                this.fetchStatus();
+                this.fetchHistory();
+                this.initChart();
+                
+                // 定时更新数据
+                setInterval(() => {
+                    this.fetchStatus();
+                    this.fetchHistory();
+                }, 5000);
+                
+                // 监听窗口大小变化，调整图表大小
+                window.addEventListener('resize', () => {
+                    if (this.tempChart) {
+                        this.tempChart.resize();
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>霍尔效应实验数据处理</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        .chart {
+            width: 800px;
+            height: 600px;
+            margin-bottom: 40px;
+        }
+        .title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- 图表1：U_H-I_s曲线 -->
+<div class="title">五、数据处理 2. 根据表1数据，绘制U_H-I_s曲线</div>
+<div id="chart1" class="chart"></div>
+
+<!-- 图表2：U_H-I_m曲线 -->
+<div class="title">五、数据处理 3. 根据表2数据，绘制U_H-I_m曲线</div>
+<div id="chart2" class="chart"></div>
+
+<!-- 图表3：U-I_s曲线 -->
+<div class="title">五、数据处理 4. 根据表3数据，绘制U-I_s曲线</div>
+<div id="chart3" class="chart"></div>
+
+<script>
+    // 图表1数据
+    const trace1 = {
+        x: [0.50, 1.00, 1.50, 2.00, 2.50, 3.00, 3.50],
+        y: [0.52, 1.04, 1.55, 2.07, 2.58, 3.09, 3.62],
+        mode: 'markers',
+        type: 'scatter',
+        name: '实验数据',
+        marker: {
+            size: 8,
+            color: 'blue'
+        }
+    };
+
+    // 线性拟合线
+    const fit1 = {
+        x: [0.50, 3.50],
+        y: [0.52, 3.62],
+        mode: 'lines',
+        type: 'scatter',
+        name: '线性拟合',
+        line: {
+            color: 'red',
+            dash: 'solid'
+        }
+    };
+
+    const layout1 = {
+        title: 'U_H-I_s关系曲线',
+        xaxis: {
+            title: 'I_s (mA)',
+            showgrid: true,
+            gridcolor: 'lightgray',
+            zeroline: false
+        },
+        yaxis: {
+            title: 'U_H (mV)',
+            showgrid: true,
+            gridcolor: 'lightgray'
+        },
+        showlegend: true,
+        legend: {
+            x: 0.8,
+            y: 0.1
+        },
+        annotations: [{
+            x: 2.5,
+            y: 2.5,
+            text: 'y = 1.034x + 0.003<br>R² = 0.9999',
+            showarrow: false,
+            font: {
+                size: 14
+            }
+        }]
+    };
+
+    Plotly.newPlot('chart1', [trace1, fit1], layout1);
+
+    // 图表2数据
+    const trace2 = {
+        x: [0.100, 0.150, 0.200, 0.250, 0.300, 0.350, 0.400, 0.450, 0.500],
+        y: [0.60, 0.94, 1.25, 1.55, 1.86, 2.17, 2.48, 2.79, 3.10],
+        mode: 'markers',
+        type: 'scatter',
+        name: '实验数据',
+        marker: {
+            size: 8,
+            color: 'green',
+            symbol: 'square'
+        }
+    };
+
+    const fit2 = {
+        x: [0.100, 0.500],
+        y: [0.60, 3.10],
+        mode: 'lines',
+        type: 'scatter',
+        name: '线性拟合',
+        line: {
+            color: 'black',
+            dash: 'dash'
+        }
+    };
+
+    const layout2 = {
+        title: 'U_H-I_m关系曲线',
+        xaxis: {
+            title: 'I_m (A)',
+            showgrid: true,
+            gridcolor: 'lightgray'
+        },
+        yaxis: {
+            title: 'U_H (mV)',
+            showgrid: true,
+            gridcolor: 'lightgray'
+        },
+        showlegend: true,
+        annotations: [{
+            x: 0.35,
+            y: 2.0,
+            text: 'y = 6.200x + 0.002<br>R² = 0.9999',
+            showarrow: false,
+            font: {
+                size: 14
+            }
+        },
+        {
+            x: 0.9,
+            y: 0.9,
+            text: 'Linear Fit by Origin',
+            showarrow: false,
+            font: {
+                size: 12
+            }
+        }]
+    };
+
+    Plotly.newPlot('chart2', [trace2, fit2], layout2);
+
+    // 图表3数据
+    const trace3 = {
+        x: [0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00],
+        y: [75, 149, 227, 279, 371, 442.5, 518, 592, 665, 740.5],
+        mode: 'markers',
+        type: 'scatter',
+        name: '实验数据',
+        marker: {
+            size: 8,
+            color: 'red',
+            symbol: 'triangle-up'
+        }
+    };
+
+    const fit3 = {
+        x: [0.10, 1.00],
+        y: [74.5, 740.5],
+        mode: 'lines',
+        type: 'scatter',
+        name: '线性拟合',
+        line: {
+            color: 'blue',
+            dash: 'solid'
+        }
+    };
+
+    const layout3 = {
+        title: 'U-I_s关系曲线（电导率分析）',
+        xaxis: {
+            title: 'I_s (mA)',
+            showgrid: true,
+            gridcolor: 'lightgray'
+        },
+        yaxis: {
+            title: 'U (mV)',
+            showgrid: true,
+            gridcolor: 'lightgray'
+        },
+        showlegend: true,
+        legend: {
+            x: 0.8,
+            y: 0.1
+        },
+        annotations: [{
+            x: 0.6,
+            y: 500,
+            text: '斜率 k = 740.5 mV/mA<br>σ = l/(kbd)',
+            showarrow: false,
+            font: {
+                size: 14
+            },
+            bordercolor: 'black',
+            borderwidth: 1,
+            borderpad: 4,
+            bgcolor: 'white'
+        }]
+    };
+
+    Plotly.newPlot('chart3', [trace3, fit3], layout3);
+</script>
+
+</body>
+</html>

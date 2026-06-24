@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>银河数字谜题</title>
+    <style>
+        /* ============== 基础样式 ============== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: #000;
+            color: #fff;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: auto;
+        }
+        #starCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+
+        /* ============== 主面板容器 ============== */
+        .main-panel {
+            position: relative;
+            z-index: 1;
+            width: min(90%, 800px);
+            max-width: 800px;
+            height: auto;
+            min-height: 500px;
+            background: rgba(12, 5, 32, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 0 80px rgba(138,43,226,0.4),
+                        inset 0 0 40px rgba(0,247,255,0.15);
+            border: 2px solid rgba(138,43,226,0.5);
+            backdrop-filter: blur(20px);
+            margin: 20px auto;
+            overflow: hidden;
+        }
+
+        /* ============== 标题样式 ============== */
+        .panel-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .panel-header h1 {
+            font-size: 2.8em;
+            background: linear-gradient(45deg, #00f7ff, #8a2be2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 40px rgba(138,43,226,0.4);
+            position: relative;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        .panel-header h1::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 2px;
+            background: linear-gradient(90deg,
+                transparent 0%,
+                rgba(0,247,255,0.8) 50%,
+                transparent 100%);
+        }
+
+        /* ============== 输入区域 ============== */
+        #guess_form {
+            background: rgba(0,0,0,0.3);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+            border: 1px solid rgba(138,43,226,0.3);
+            box-shadow: inset 0 0 20px rgba(0,247,255,0.05);
+        }
+        #user_number {
+            width: 100%;
+            max-width: 400px;
+            padding: 16px 30px;
+            font-size: 1.1em;
+            background: rgba(0,0,0,0.4);
+            border: 2px solid #8a2be2;
+            border-radius: 40px;
+            color: #fff;
+            margin: 0 auto 20px;
+            transition: all 0.3s;
+            display: block;
+        }
+        #user_number:focus {
+            border-color: #00f7ff;
+            box-shadow: 0 0 30px rgba(0,247,255,0.3),
+                       inset 0 0 10px rgba(0,247,255,0.2);
+        }
+        button[type="submit"] {
+            background: linear-gradient(135deg, #8a2be2, #00f7ff);
+            padding: 16px 50px;
+            font-size: 1.1em;
+            border-radius: 40px;
+            border: none;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        button[type="submit"]::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg,
+                transparent 25%,
+                rgba(255,255,255,0.1) 50%,
+                transparent 75%);
+            transform: rotate(45deg);
+            animation: buttonFlow 3s infinite linear;
+        }
+        @keyframes buttonFlow {
+            0% { transform: translateX(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) rotate(45deg); }
+        }
+        button[type="submit"]:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 40px rgba(138,43,226,0.6);
+        }
+
+        /* ============== 历史记录 ============== */
+        .records-container {
+            background: rgba(0,0,0,0.25);
+            border-radius: 15px;
+            padding: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            position: relative;
+        }
+        th {
+            background: linear-gradient(45deg,
+                rgba(138,43,226,0.8),
+                rgba(0,247,255,0.6));
+            padding: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+        td {
+            padding: 12px 15px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        td span {
+            display: inline-block;
+            min-width: 20px;
+        }
+
+        /* ============== 胜利弹窗 ============== */
+        .victory-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+        .victory-content {
+            text-align: center;
+            padding: 50px;
+            background: linear-gradient(45deg, #1a0033, #2a0044);
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(138,43,226,0.5);
+            animation: float 3s ease-in-out infinite;
+            position: relative;
+            max-width: 80%;
+            margin: 0 auto;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(-10px) scale(1); }
+            50% { transform: translateY(10px) scale(1.03); }
+        }
+
+        /* ============== 响应式适配 ============== */
+        @media (max-width: 768px) {
+            .main-panel {
+                padding: 25px;
+                margin: 15px;
+            }
+            .panel-header h1 {
+                font-size: 2em;
+            }
+            #guess_form {
+                padding: 20px;
+            }
+            #user_number {
+                padding: 14px 25px;
+                font-size: 1em;
+            }
+            button[type="submit"] {
+                padding: 14px 40px;
+                font-size: 1em;
+            }
+            .records-container {
+                max-height: 300px;
+            }
+            .victory-content {
+                padding: 30px;
+                max-width: 90%;
+            }
+        }
+
+        /* 滚动锁定样式 */
+        .no-scroll {
+            overflow: hidden;
+        }
+
+        /* 游戏规则按钮样式 - 与现有主题匹配 */
+        .rules-btn {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: linear-gradient(135deg, rgba(138,43,226,0.7), rgba(0,247,255,0.5));
+            padding: 12px 25px;
+            font-size: 1em;
+            border-radius: 30px;
+            border: none;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            z-index: 2;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 0 20px rgba(138,43,226,0.3);
+        }
+        .rules-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(0,247,255,0.4);
+        }
+
+        /* 规则弹窗样式 - 与现有主题匹配 */
+        .rules-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+        .rules-content {
+            width: 80%;
+            max-width: 700px;
+            background: rgba(12, 5, 32, 0.95);
+            border-radius: 20px;
+            padding: 35px 40px;
+            box-shadow: 0 0 80px rgba(138,43,226,0.4),
+                        inset 0 0 40px rgba(0,247,255,0.15);
+            border: 2px solid rgba(138,43,226,0.5);
+            color: #fff;
+            overflow: visible;
+            position: relative;
+        }
+        .rules-content h2 {
+            font-size: 1.8em;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #00f7ff, #8a2be2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+        }
+        .rules-content p {
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+        .close-rules {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: transparent;
+            border: none;
+            color: #00f7ff;
+            font-size: 1.5em;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body {% if show_victory %}class="no-scroll"{% endif %}>
+    <canvas id="starCanvas"></canvas>
+
+    <!-- 主面板容器 -->
+    <div class="main-panel">
+        <!-- 游戏规则按钮 -->
+        <button class="rules-btn" type="button" aria-label="查看游戏规则">游戏规则</button>
+        
+        <!-- 标题 -->
+        <div class="panel-header">
+            <h1>🌌 宇宙密码 🌌</h1>
+        </div>
+
+        <!-- 输入表单 -->
+        <form id="guess_form" method="post">
+            {% csrf_token %}
+            <input type="text" id="user_number" name="number"
+                   placeholder="输入4位不重复数字"
+                   pattern="[0-9]{4}"
+                   maxlength="4"
+                   minlength="4"
+                   inputmode="numeric"
+                   autocomplete="off"
+                   required
+                   autofocus
+                   aria-label="输入4位不重复数字">
+            <button type="submit" aria-label="提交数字进行验证">提交验证</button>
+
+            {% if error %}
+            <div class="error-message" style="color: #ff4444; margin-top:20px;">
+                {{ error }}
+            </div>
+            {% endif %}
+        </form>
+
+        <!-- 历史记录 -->
+        <div class="records-container">
+            <table role="table" aria-label="猜测历史记录">
+                <thead>
+                    <tr>
+                        <th scope="col">尝试数字</th>
+                        <th scope="col">验证结果</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in d_list %}
+                    <tr>
+                        <td>{{ item.user_number }}</td>
+                        <td>
+                            <span style="color:#00f7ff" aria-label="正确数字个数">{{ item.number_a }}</span>,
+                            <span style="color:#8a2be2" aria-label="位置和数字都正确的个数">{{ item.number_b }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 胜利弹窗（保持在主面板内部） -->
+        <div class="victory-overlay" {% if show_victory %}style="display:flex;"{% endif %}>
+            <div class="victory-content">
+                <h2 style="font-size:2.5em;margin-bottom:30px;
+                    background:linear-gradient(45deg,#00f7ff,#8a2be2);
+                    -webkit-background-clip:text;
+                    -webkit-text-fill-color:transparent;">
+                    🌟 银河绽放！ 🌟
+                </h2>
+                <button type="button" id="restart-button"
+                        style="background:linear-gradient(45deg,#8a2be2,#00f7ff);
+                               padding:15px 50px; font-size:1.2em;
+                               border-radius:30px;border:none;color:#fff;
+                               cursor:pointer;transition:all 0.3s;"
+                        aria-label="重新开始游戏">
+                    再探银河
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 银河粒子系统
+        class Galaxy {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.bufferCanvas = document.createElement('canvas');
+                this.bufferContext = this.bufferCanvas.getContext('2d');
+                this.particles = [];
+                this.whiteParticles = [];
+                this.goldenParticles = [];  // 新增金色粒子
+                this.cyanParticles = [];    // 新增青蓝色粒子
+
+                const savedState = sessionStorage.getItem('galaxyState');
+                if(savedState) {
+                    const state = JSON.parse(savedState);
+                    this.particles = state.particles;
+                    this.whiteParticles = state.whiteParticles || [];
+                    this.goldenParticles = state.goldenParticles || [];
+                    this.cyanParticles = state.cyanParticles || [];
+                    this.width = state.width;
+                    this.height = state.height;
+                    this.canvas.width = this.width;
+                    this.canvas.height = this.height;
+                } else {
+                    this.resize();
+                    this.init();
+                }
+
+                window.addEventListener('resize', () => this.resize());
+            }
+
+            resize() {
+                const oldWidth = this.width || window.innerWidth;
+                const oldHeight = this.height || window.innerHeight;
+
+                this.width = this.canvas.width = window.innerWidth;
+                this.height = this.canvas.height = window.innerHeight;
+
+                [this.particles, this.whiteParticles, this.goldenParticles, this.cyanParticles].forEach(particleArray => {
+                    if(particleArray.length > 0) {
+                        particleArray.forEach(p => {
+                            p.x = p.x * (this.width / oldWidth);
+                            p.y = p.y * (this.height / oldHeight);
+                            p.orbitX *= this.width / oldWidth;
+                            p.orbitY *= this.height / oldHeight;
+                        });
+                    }
+                });
+            }
+
+            init() {
+                // 紫色粒子（600个）
+                for(let i=0; i<600; i++) {
+                    this.particles.push({
+                        x: Math.random()*this.width,
+                        y: Math.random()*this.height,
+                        size: Math.random()*1.2,
+                        alpha: Math.random()*0.3+0.2,
+                        speedX: (Math.random()-0.5)*0.1,
+                        speedY: (Math.random()-0.5)*0.1,
+                        orbitX: Math.random() * this.width,
+                        orbitY: Math.random() * this.height,
+                        time: Math.random() * 1000
+                    });
+                }
+
+                // 白色粒子（600个）
+                for(let i=0; i<600; i++) {
+                    this.whiteParticles.push({
+                        x: Math.random()*this.width,
+                        y: Math.random()*this.height,
+                        size: Math.random()*0.6 + 0.3,
+                        alpha: Math.random()*0.2+0.1,
+                        speedX: (Math.random()-0.5)*0.08,
+                        speedY: (Math.random()-0.5)*0.08,
+                        orbitX: Math.random() * this.width,
+                        orbitY: Math.random() * this.height,
+                        time: Math.random() * 1000
+                    });
+                }
+
+                // 金色粒子（600个）
+                for(let i=0; i<600; i++) {
+                    this.goldenParticles.push({
+                        x: Math.random()*this.width,
+                        y: Math.random()*this.height,
+                        size: Math.random()*0.8 + 0.4,
+                        alpha: Math.random()*0.3+0.2,
+                        speedX: (Math.random()-0.5)*0.12,
+                        speedY: (Math.random()-0.5)*0.12,
+                        orbitX: Math.random() * this.width,
+                        orbitY: Math.random() * this.height,
+                        time: Math.random() * 1000
+                    });
+                }
+
+                // 青蓝色粒子（600个）
+                for(let i=0; i<600; i++) {
+                    this.cyanParticles.push({
+                        x: Math.random()*this.width,
+                        y: Math.random()*this.height,
+                        size: Math.random()*1.0 + 0.2,
+                        alpha: Math.random()*0.25+0.15,
+                        speedX: (Math.random()-0.5)*0.1,
+                        speedY: (Math.random()-0.5)*0.1,
+                        orbitX: Math.random() * this.width,
+                        orbitY: Math.random() * this.height,
+                        time: Math.random() * 1000
+                    });
+                }
+            }
+
+            saveState() {
+                const state = {
+                    particles: this.particles,
+                    whiteParticles: this.whiteParticles,
+                    goldenParticles: this.goldenParticles,
+                    cyanParticles: this.cyanParticles,
+                    width: this.width,
+                    height: this.height
+                };
+                sessionStorage.setItem('galaxyState', JSON.stringify(state));
+            }
+
+            draw() {
+                this.bufferCanvas.width = this.width;
+                this.bufferCanvas.height = this.height;
+
+                this.bufferContext.fillStyle = 'rgba(0,0,0,0.08)';
+                this.bufferContext.fillRect(0,0,this.width,this.height);
+
+                // 绘制白色粒子
+                this.whiteParticles.forEach(p => {
+                    p.time += 0.004;
+                    p.x = p.orbitX + Math.cos(p.time) * 40;
+                    p.y = p.orbitY + Math.sin(p.time) * 40;
+                    p.alpha = 0.1 + 0.1 * Math.sin(p.time * 2);
+
+                    this.bufferContext.beginPath();
+                    this.bufferContext.fillStyle = `rgba(255,255,255,${p.alpha})`;
+                    this.bufferContext.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                    this.bufferContext.fill();
+                });
+
+                // 绘制紫色粒子
+                this.particles.forEach(p => {
+                    p.time += 0.005;
+                    p.x = p.orbitX + Math.cos(p.time) * 50;
+                    p.y = p.orbitY + Math.sin(p.time) * 50;
+                    p.alpha = 0.2 + 0.2 * Math.sin(p.time * 2);
+
+                    this.bufferContext.beginPath();
+                    this.bufferContext.fillStyle = `rgba(138,43,226,${p.alpha})`;
+                    this.bufferContext.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                    this.bufferContext.fill();
+                });
+
+                // 绘制金色粒子
+                this.goldenParticles.forEach(p => {
+                    p.time += 0.0045;
+                    p.x = p.orbitX + Math.cos(p.time) * 45;
+                    p.y = p.orbitY + Math.sin(p.time) * 45;
+                    p.alpha = 0.2 + 0.2 * Math.sin(p.time * 2.2);
+
+                    this.bufferContext.beginPath();
+                    this.bufferContext.fillStyle = `rgba(255,215,0,${p.alpha})`;
+                    this.bufferContext.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                    this.bufferContext.fill();
+                });
+
+                // 绘制青蓝色粒子
+                this.cyanParticles.forEach(p => {
+                    p.time += 0.0038;
+                    p.x = p.orbitX + Math.cos(p.time) * 55;
+                    p.y = p.orbitY + Math.sin(p.time) * 55;
+                    p.alpha = 0.15 + 0.15 * Math.sin(p.time * 1.8);
+
+                    this.bufferContext.beginPath();
+                    this.bufferContext.fillStyle = `rgba(0,255,255,${p.alpha})`;
+                    this.bufferContext.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                    this.bufferContext.fill();
+                });
+
+                this.ctx.drawImage(this.bufferCanvas, 0, 0);
+                requestAnimationFrame(() => this.draw());
+            }
+        }
+
+        // 重新开始功能
+        async function restartGame() {
+            const btn = document.querySelector('.victory-content button');
+            if (btn) {
+                btn.disabled = true;
+            }
+
+            await fetch('/guess/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: 'restart=true'
+            });
+
+            sessionStorage.removeItem('galaxyState');
+            window.location.href = '/guess/';
+        }
+
+        // 等待DOM加载完成后再执行脚本
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化银河
+            const canvas = document.getElementById('starCanvas');
+            const galaxy = new Galaxy(canvas);
+            galaxy.draw();
+
+            // 页面关闭前保存状态
+            window.addEventListener('beforeunload', () => {
+                galaxy.saveState();
+            });
+
+            // 在显示胜利弹窗时滚动到顶部
+            {% if show_victory %}
+            window.scrollTo(0, 0);
+            {% endif %}
+
+            // 游戏规则弹窗控制
+            document.querySelector('.rules-btn').addEventListener('click', function() {
+                document.querySelector('.rules-overlay').style.display = 'flex';
+                document.body.classList.add('no-scroll');
+            });
+
+            document.querySelector('.close-rules').addEventListener('click', function(e) {
+                e.stopPropagation();
+                document.querySelector('.rules-overlay').style.display = 'none';
+                document.body.classList.remove('no-scroll');
+            });
+
+            // 点击弹窗外部关闭
+            document.querySelector('.rules-overlay').addEventListener('click', function(e) {
+                if(e.target === this) {
+                    this.style.display = 'none';
+                    document.body.classList.remove('no-scroll');
+                }
+            });
+            
+            // 添加 ESC 键盘事件关闭弹窗
+            document.addEventListener('keydown', function(e) {
+                if(e.key === 'Escape') {
+                    const rulesOverlay = document.querySelector('.rules-overlay');
+                    if(rulesOverlay && rulesOverlay.style.display === 'flex') {
+                        rulesOverlay.style.display = 'none';
+                        document.body.classList.remove('no-scroll');
+                    }
+                }
+            });
+            
+            // 绑定重新开始按钮事件
+            const restartButton = document.getElementById('restart-button');
+            if (restartButton) {
+                restartButton.addEventListener('click', restartGame);
+            }
+        });
+    </script>
+
+    <!-- 规则弹窗 -->
+    <div class="rules-overlay" role="dialog" aria-labelledby="rules-title" aria-hidden="true">
+        <div class="rules-content">
+            <button class="close-rules" type="button" aria-label="关闭规则弹窗">&times;</button>
+            <h2 id="rules-title">🌌 宇宙密码规则 🌌</h2>
+            <p>欢迎来到宇宙密码游戏！这是一个数字猜谜游戏。</p>
+            <p>游戏规则如下：</p>
+            <p>1. 系统会随机生成一个4位不重复的数字</p>
+            <p>2. 你需要猜测这个数字是什么方能获胜</p>
+            <p>3. 每次猜测后，系统会给出反馈：</p>
+            <p>   - <span style="color:#00f7ff">第一个数字A</span> 表示正确的数字有几个（不考虑位置）</p>
+            <p>   - <span style="color:#8a2be2">第二个数字B</span> 表示有多少个数字的数值和位置同时正确</p>
+            <p>4. 根据反馈调整你的猜测，直到猜中正确数字</p>
+            <p>5. 尽量用最少的次数猜中答案</p>
+            <p>祝你好运，星际探险家！</p>
+        </div>
+    </div>
+</body>
+</html>
